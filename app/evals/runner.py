@@ -66,7 +66,9 @@ def run_eval_suite(
     summary = summarize_results(results)
     report = {"summary": summary, "results": results}
     resolved_report_path.parent.mkdir(parents=True, exist_ok=True)
-    resolved_report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    resolved_report_path.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     return report
 
 

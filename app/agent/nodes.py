@@ -3,11 +3,10 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 from time import perf_counter
-from typing import Any
 
 from langsmith.run_helpers import traceable
 
-from app.agent.llm import generate_policy_answer, classify_intent_with_llm
+from app.agent.llm import classify_intent_with_llm, generate_policy_answer
 from app.agent.state import SupportState
 from app.core.config import get_settings
 from app.services.analytics import log_conversation
@@ -26,18 +25,21 @@ _node_timings: dict[str, list[float]] = {}
 
 def track_performance(node_name: str):
     """Decorator to track node execution time."""
+
     def decorator(func):
         def wrapper(*args, **kwargs):
             start = perf_counter()
             result = func(*args, **kwargs)
             elapsed = perf_counter() - start
-            
+
             if node_name not in _node_timings:
                 _node_timings[node_name] = []
             _node_timings[node_name].append(elapsed)
-            
+
             return result
+
         return wrapper
+
     return decorator
 
 
@@ -77,14 +79,14 @@ def classify_intent_cached(message: str) -> str:
 def _classify_intent_impl(message: str) -> str:
     """Internal implementation of intent classification."""
     settings = get_settings()
-    
+
     # Use LLM-based classification if API key is available
     if settings.DEEPSEEK_API_KEY:
         try:
             return classify_intent_with_llm(message, settings.DEEPSEEK_API_KEY)
         except Exception:
             pass  # Fallback to rule-based
-    
+
     # Rule-based fallback
     lowered = message.lower()
     if "policy" in lowered or "chính sách" in lowered:
@@ -152,7 +154,9 @@ def execute_order_status_node(state: SupportState) -> SupportState:
     if order is None:
         return {
             "tool_used": "get_order_status",
-            "response": "Please provide a valid order ID." if state["language"] == "en" else "Vui lòng cung cấp mã đơn hàng hợp lệ.",
+            "response": "Please provide a valid order ID."
+            if state["language"] == "en"
+            else "Vui lòng cung cấp mã đơn hàng hợp lệ.",
             "resolved": False,
             "requires_human": True,
         }
@@ -184,7 +188,9 @@ def execute_refund_node(state: SupportState) -> SupportState:
     if order is None:
         return {
             "tool_used": "process_refund",
-            "response": "Order not found." if state["language"] == "en" else "Không tìm thấy đơn hàng.",
+            "response": "Order not found."
+            if state["language"] == "en"
+            else "Không tìm thấy đơn hàng.",
             "resolved": False,
             "requires_human": True,
         }
@@ -193,7 +199,11 @@ def execute_refund_node(state: SupportState) -> SupportState:
         if order.refund_reason in EVIDENCE_REQUIRED_REASONS
         else order.evidence_required
     )
-    if required_evidence != "none" and "photo" not in state["message"].lower() and "ảnh" not in state["message"].lower():
+    if (
+        required_evidence != "none"
+        and "photo" not in state["message"].lower()
+        and "ảnh" not in state["message"].lower()
+    ):
         create_escalation(
             session,
             order_id=order_id,
@@ -208,7 +218,12 @@ def execute_refund_node(state: SupportState) -> SupportState:
             if state["language"] == "en"
             else f"Yêu cầu hoàn tiền cho {order_id} cần bằng chứng hỗ trợ trước khi xem xét. Vui lòng gửi ảnh và nhân viên sẽ tiếp tục xử lý."
         )
-        return {"tool_used": "process_refund", "response": response, "resolved": False, "requires_human": True}
+        return {
+            "tool_used": "process_refund",
+            "response": response,
+            "resolved": False,
+            "requires_human": True,
+        }
 
     decision = process_refund_request(session, order_id, threshold=50.0)
     if decision == RefundDecision.APPROVED:
@@ -234,15 +249,24 @@ def execute_refund_node(state: SupportState) -> SupportState:
             if state["language"] == "en"
             else f"Yêu cầu hoàn tiền cho {order_id} cần nhân viên phê duyệt vì giá trị vượt ngưỡng tự động."
         )
-        return {"tool_used": "process_refund", "response": response, "resolved": False, "requires_human": True}
+        return {
+            "tool_used": "process_refund",
+            "response": response,
+            "resolved": False,
+            "requires_human": True,
+        }
 
     # Build detailed rejection reason - show primary reason only to avoid redundancy
     if order.status != "delivered":
-        primary_reason = f"order status is '{order.status}' (only delivered orders are eligible for refund)"
+        primary_reason = (
+            f"order status is '{order.status}' (only delivered orders are eligible for refund)"
+        )
     elif not order.refund_eligible:
         primary_reason = "this order is marked as not eligible for refund by our system"
     elif not order.refund_reason:
-        primary_reason = "no refund reason has been specified (e.g., damaged, wrong item, missing items)"
+        primary_reason = (
+            "no refund reason has been specified (e.g., damaged, wrong item, missing items)"
+        )
     else:
         primary_reason = "does not meet refund policy requirements"
 
@@ -255,14 +279,16 @@ def execute_refund_node(state: SupportState) -> SupportState:
     else:
         # Vietnamese translation of primary_reason
         if order.status != "delivered":
-            vi_reason = f"trạng thái đơn hàng là '{order.status}' (chỉ đơn hàng đã giao mới được hoàn tiền)"
+            vi_reason = (
+                f"trạng thái đơn hàng là '{order.status}' (chỉ đơn hàng đã giao mới được hoàn tiền)"
+            )
         elif not order.refund_eligible:
             vi_reason = "đơn hàng này không đủ điều kiện hoàn tiền theo hệ thống"
         elif not order.refund_reason:
             vi_reason = "chưa có lý do hoàn tiền (ví dụ: hỏng, sai hàng, thiếu hàng)"
         else:
             vi_reason = "không đáp ứng yêu cầu chính sách hoàn tiền"
-        
+
         response = (
             f"Yêu cầu hoàn tiền cho {order_id} không đủ điều kiện. "
             f"Lý do: {vi_reason}. "
@@ -304,7 +330,12 @@ def execute_address_change_node(state: SupportState) -> SupportState:
             if state["language"] == "en"
             else f"Yêu cầu đổi địa chỉ cho {order_id} cần nhân viên hỗ trợ vì đơn hàng không còn có thể chỉnh sửa."
         )
-        return {"tool_used": "update_shipping_address", "response": response, "resolved": False, "requires_human": True}
+        return {
+            "tool_used": "update_shipping_address",
+            "response": response,
+            "resolved": False,
+            "requires_human": True,
+        }
 
     response = (
         f"Shipping address for {updated.order_id} has been updated to: {updated.shipping_address}."
@@ -317,7 +348,7 @@ def execute_address_change_node(state: SupportState) -> SupportState:
 @traceable(name="policy_node", run_type="chain")
 def execute_policy_node(state: SupportState) -> SupportState:
     """Policy node with LangSmith tracing.
-    
+
     CRITICAL FIX: Properly extract language-specific content from bilingual files.
     Handles various file formats:
     - Format 1: # Title\n## English\n...\n## Vietnamese\n...
@@ -325,25 +356,27 @@ def execute_policy_node(state: SupportState) -> SupportState:
     """
     context = state["policy_context"] or {"content": "", "source": "unknown"}
     settings = get_settings()
-    
+
     # Properly extract language-specific sections
     content = context["content"]
-    
+
     # Try different section extraction methods
     if "## Vietnamese" in content:
         # Split on Vietnamese section
         parts = content.split("## Vietnamese")
         english_part = parts[0]
         vietnamese_part = parts[1] if len(parts) > 1 else ""
-        
+
         # Clean up English section - remove "## English" header if present
         if "## English" in english_part:
             english_parts = english_part.split("## English")
             # Take content after "## English" header
-            english_text = english_parts[1].strip() if len(english_parts) > 1 else english_part.strip()
+            english_text = (
+                english_parts[1].strip() if len(english_parts) > 1 else english_part.strip()
+            )
         else:
             english_text = english_part.strip()
-        
+
         vietnamese_text = vietnamese_part.strip()
     elif "## English" in content:
         # Only English section
@@ -354,10 +387,10 @@ def execute_policy_node(state: SupportState) -> SupportState:
         # No language sections - use full content for both
         english_text = content.strip()
         vietnamese_text = content.strip()
-    
+
     # Select appropriate language content
     selected_context = english_text if state["language"] == "en" else vietnamese_text
-    
+
     response = generate_policy_answer(
         question=state["message"],
         policy_context=selected_context,

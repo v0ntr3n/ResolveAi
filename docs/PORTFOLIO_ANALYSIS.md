@@ -183,6 +183,7 @@ from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExport
 
 # Add structured logging with context
 import structlog
+
 logger = structlog.get_logger()
 ```
 
@@ -200,9 +201,9 @@ async def classify_node(state: SupportState) -> SupportState:
     intent = await classify_intent_with_llm_async(message)
     ...
 
+
 # Async database operations
-async def get_order_by_id_async(session: AsyncSession, order_id: str):
-    ...
+async def get_order_by_id_async(session: AsyncSession, order_id: str): ...
 ```
 
 **Impact:** Demonstrates scalability understanding
@@ -216,10 +217,12 @@ async def get_order_by_id_async(session: AsyncSession, order_id: str):
 from langchain.output_parsers import PydanticOutputParser
 from langchain_core.exceptions import OutputParserException
 
+
 class IntentResponse(BaseModel):
     intent: Literal["order_status", "refund", "address_change", "policy_question"]
     confidence: float = Field(ge=0.0, le=1.0)
     reasoning: str
+
 
 parser = PydanticOutputParser(pydantic_object=IntentResponse)
 ```
@@ -238,12 +241,10 @@ parser = PydanticOutputParser(pydantic_object=IntentResponse)
 from ragas import evaluate
 from ragas.metrics import faithfulness, answer_relevancy, context_recall
 
+
 # Evaluate retrieval quality
 def evaluate_rag_pipeline(test_cases: list[dict]) -> dict:
-    results = evaluate(
-        dataset=test_cases,
-        metrics=[faithfulness, answer_relevancy, context_recall]
-    )
+    results = evaluate(dataset=test_cases, metrics=[faithfulness, answer_relevancy, context_recall])
     return results
 ```
 
@@ -298,12 +299,14 @@ async def test_async_chat_endpoint():
         response = await client.post("/chat", json={"message": "test"})
         assert response.status_code == 200
 
+
 # Add locust load testing
 from locust import HttpUser, task, between
 
+
 class ChatUser(HttpUser):
     wait_time = between(1, 3)
-    
+
     @task
     def chat(self):
         self.client.post("/chat", json={"message": "Where is order ORD-000001?"})

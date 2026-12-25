@@ -63,35 +63,31 @@ def create_order_from_dict(order_data: dict) -> Order:
 
 def seed_demo_orders(session: Session, clear_existing: bool = False) -> int:
     """Seed demo orders into the database.
-    
+
     Args:
         session: SQLAlchemy session
         clear_existing: If True, delete existing DEMO-* orders first
-        
+
     Returns:
         Number of orders seeded
     """
     if clear_existing:
         # Delete existing demo orders
-        session.execute(
-            Order.__table__.delete().where(Order.order_id.like("DEMO-%"))
-        )
+        session.execute(Order.__table__.delete().where(Order.order_id.like("DEMO-%")))
         session.commit()
     else:
         # Check if demo orders already exist
-        existing = session.scalar(
-            select(Order.id).where(Order.order_id == "DEMO-001")
-        )
+        existing = session.scalar(select(Order.id).where(Order.order_id == "DEMO-001"))
         if existing is not None:
             print("Demo orders already exist. Use clear_existing=True to reseed.")
             return 0
-    
+
     demo_orders_data = load_demo_orders()
     orders = [create_order_from_dict(data) for data in demo_orders_data]
-    
+
     session.add_all(orders)
     session.commit()
-    
+
     return len(orders)
 
 
@@ -99,27 +95,27 @@ def main() -> None:
     """Main entry point for seeding demo orders."""
     settings = get_settings()
     database_url = settings.DATABASE_URL
-    
+
     # Handle SQLite relative path
     if database_url.startswith("sqlite:///./"):
         database_url = database_url.replace("sqlite:///./", "sqlite:///")
-    
+
     engine = create_engine(database_url)
-    
+
     # Create tables if they don't exist
     Base.metadata.create_all(engine)
-    
+
     with Session(engine) as session:
         count = seed_demo_orders(session, clear_existing=True)
         print(f"Successfully seeded {count} demo orders")
-        
+
         # Print summary
         print("\nDemo Orders Summary:")
         print("=" * 60)
         orders = session.scalars(
             select(Order).where(Order.order_id.like("DEMO-%")).order_by(Order.order_id)
         ).all()
-        
+
         for order in orders:
             status_markers = {
                 "pending": "[PENDING]",
@@ -132,7 +128,7 @@ def main() -> None:
             refund_marker = " [REFUND OK]" if order.refund_eligible else ""
             address_marker = " [ADDR OK]" if order.address_change_allowed else ""
             lang_marker = " VI" if order.language_preference == "vi" else " EN"
-            
+
             print(
                 f"{marker} {order.order_id}: {order.status.title()} | "
                 f"${order.amount:.2f} |{lang_marker} |"

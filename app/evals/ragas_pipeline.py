@@ -1,7 +1,7 @@
 """RAGAS evaluation pipeline for automated RAG quality assessment."""
 
 import json
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -47,24 +47,26 @@ def run_ragas_evaluation(limit: int | None = None):
     evaluation_cases = []
 
     for case in test_cases:
-        query_preview = case['query'][:50].encode('ascii', 'replace').decode('ascii')
+        query_preview = case["query"][:50].encode("ascii", "replace").decode("ascii")
         print(f"Processing test case {case['id']}: {query_preview}...")
 
         # Execute RAG pipeline
         with session_factory() as session:
-            result = graph.invoke({
-                "message": case["query"],
-                "conversation_id": f"eval-{case['id']}",
-                "db_session": session,
-            })
+            result = graph.invoke(
+                {
+                    "message": case["query"],
+                    "conversation_id": f"eval-{case['id']}",
+                    "db_session": session,
+                }
+            )
 
         # Retrieve contexts for ALL intents (not just policy_question)
         # This is critical for Context Precision and Context Recall metrics
         contexts = []
-        
+
         # Always retrieve policy context for better evaluation
         policy_context = retrieve_policy_context(case["query"])
-        
+
         # Use chunks if available (better for RAG metrics)
         if "chunks" in policy_context and policy_context["chunks"]:
             contexts = policy_context["chunks"]
@@ -77,14 +79,16 @@ def run_ragas_evaluation(limit: int | None = None):
             if not contexts:
                 contexts = [content]
 
-        evaluation_cases.append({
-            "id": case["id"],
-            "query": case["query"],
-            "generated_answer": result["response"],
-            "retrieved_contexts": contexts,
-            "expected_answer": case["expected_answer"],
-            "intent": result["intent"],
-        })
+        evaluation_cases.append(
+            {
+                "id": case["id"],
+                "query": case["query"],
+                "generated_answer": result["response"],
+                "retrieved_contexts": contexts,
+                "expected_answer": case["expected_answer"],
+                "intent": result["intent"],
+            }
+        )
 
     # Run RAGAS evaluation
     print("Running RAGAS evaluation...")
@@ -113,7 +117,7 @@ def run_ragas_evaluation(limit: int | None = None):
     with open(report_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2, ensure_ascii=False)
 
-    print(f"\nEvaluation complete!")
+    print("\nEvaluation complete!")
     print(f"Overall Score: {metrics['overall_score']:.3f}")
     print(f"Faithfulness: {metrics['faithfulness']:.3f}")
     print(f"Answer Relevancy: {metrics['answer_relevancy']:.3f}")

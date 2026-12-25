@@ -5,15 +5,15 @@ from dotenv import load_dotenv
 # Load environment variables first
 load_dotenv()
 
+from datasets import Dataset
+from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from ragas import evaluate
 from ragas.metrics import (
-    faithfulness,
     answer_relevancy,
     context_precision,
     context_recall,
+    faithfulness,
 )
-from datasets import Dataset
-from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 from app.core.config import get_settings
 from app.services.embeddings import LlamaCppEmbeddings
@@ -21,7 +21,7 @@ from app.services.embeddings import LlamaCppEmbeddings
 
 def _get_embeddings_model(settings):
     """Get embeddings model - supports llama.cpp server or OpenAI-compatible APIs.
-    
+
     Priority:
     1. EMBEDDING_API_BASE (llama.cpp server or custom API)
     2. OPENAI_API_KEY
@@ -34,14 +34,14 @@ def _get_embeddings_model(settings):
             model=settings.EMBEDDING_MODEL,
             api_key=settings.EMBEDDING_API_KEY or "dummy-key",
         )
-    
+
     # Priority 2: OpenAI embeddings
     if settings.OPENAI_API_KEY:
         return OpenAIEmbeddings(
             model="text-embedding-3-small",
             api_key=settings.OPENAI_API_KEY,
         )
-    
+
     # No embeddings available
     raise ValueError(
         "Embeddings required for RAGAS evaluation. "
@@ -54,7 +54,7 @@ class RAGASEvaluator:
 
     def __init__(self):
         """Initialize RAGAS evaluator with LLM and embeddings.
-        
+
         Supports:
         - DeepSeek API for LLM
         - llama.cpp server for embeddings
@@ -78,7 +78,7 @@ class RAGASEvaluator:
             )
         else:
             raise ValueError("Either DEEPSEEK_API_KEY or OPENAI_API_KEY required for LLM")
-        
+
         # Initialize embeddings - supports llama.cpp server
         self.embeddings = _get_embeddings_model(settings)
 
@@ -138,7 +138,11 @@ class RAGASEvaluator:
             val = results[key]
             if isinstance(val, list):
                 # Return average of list values
-                return sum(v for v in val if v is not None) / len([v for v in val if v is not None]) if val else 0.0
+                return (
+                    sum(v for v in val if v is not None) / len([v for v in val if v is not None])
+                    if val
+                    else 0.0
+                )
             return float(val) if val is not None else 0.0
 
         faithfulness = get_metric_value(results, "faithfulness")
@@ -151,5 +155,6 @@ class RAGASEvaluator:
             "answer_relevancy": answer_relevancy,
             "context_precision": context_precision,
             "context_recall": context_recall,
-            "overall_score": (faithfulness + answer_relevancy + context_precision + context_recall) / 4,
+            "overall_score": (faithfulness + answer_relevancy + context_precision + context_recall)
+            / 4,
         }

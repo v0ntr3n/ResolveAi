@@ -673,6 +673,7 @@ from app.main import app
 
 client = TestClient(app)
 
+
 def test_cors_headers():
     """Test CORS headers are present"""
     response = client.options(
@@ -680,28 +681,25 @@ def test_cors_headers():
         headers={
             "Origin": "http://localhost:3000",
             "Access-Control-Request-Method": "POST",
-        }
+        },
     )
     assert response.status_code == 200
     assert "access-control-allow-origin" in response.headers
 
+
 def test_chat_endpoint():
     """Test chat endpoint with frontend client"""
-    response = client.post(
-        "/chat",
-        json={"message": "Where is my order?"}
-    )
+    response = client.post("/chat", json={"message": "Where is my order?"})
     assert response.status_code == 200
     assert "response" in response.json()
     assert "conversation_id" in response.json()
+
 
 def test_correlation_id_propagation():
     """Test correlation ID is returned"""
     correlation_id = "test-123"
     response = client.post(
-        "/chat",
-        json={"message": "Test"},
-        headers={"X-Correlation-ID": correlation_id}
+        "/chat", json={"message": "Test"}, headers={"X-Correlation-ID": correlation_id}
     )
     assert response.headers.get("X-Correlation-ID") == correlation_id
 ```
@@ -748,15 +746,11 @@ from prometheus_client import Counter, Histogram
 
 # Custom metrics for frontend integration
 api_requests_total = Counter(
-    'resolveai_api_requests_total',
-    'Total API requests',
-    ['endpoint', 'method', 'status']
+    "resolveai_api_requests_total", "Total API requests", ["endpoint", "method", "status"]
 )
 
 api_request_duration = Histogram(
-    'resolveai_api_request_duration_seconds',
-    'API request duration',
-    ['endpoint', 'method']
+    "resolveai_api_request_duration_seconds", "API request duration", ["endpoint", "method"]
 )
 ```
 
@@ -774,15 +768,16 @@ api_request_duration = Histogram(
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
-        
+
         # Security headers
-        response.headers['X-Content-Type-Options'] = 'nosniff'
-        response.headers['X-Frame-Options'] = 'DENY'
-        response.headers['X-XSS-Protection'] = '1; mode=block'
-        
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+
         return response
 ```
 

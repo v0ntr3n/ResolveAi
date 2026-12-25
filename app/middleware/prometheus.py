@@ -14,11 +14,11 @@ class PrometheusMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next) -> Response:
         """Process request and collect metrics.
-        
+
         Args:
             request: The incoming HTTP request.
             call_next: The next middleware or route handler.
-            
+
         Returns:
             The HTTP response.
         """

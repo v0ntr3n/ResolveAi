@@ -16,8 +16,12 @@ class Order(Base):
     language_preference: Mapped[str] = mapped_column(String(8), default="en")
     status: Mapped[str] = mapped_column(String(32))
     tracking_number: Mapped[str] = mapped_column(String(64))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     amount: Mapped[float] = mapped_column(Float)
     currency: Mapped[str] = mapped_column(String(8), default="USD")
     payment_status: Mapped[str] = mapped_column(String(32))
@@ -39,7 +43,9 @@ class Escalation(Base):
     intent: Mapped[str] = mapped_column(String(64))
     reason: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(32), default="open")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
     conversation_summary: Mapped[str] = mapped_column(Text)
     evidence_needed: Mapped[str] = mapped_column(String(64), default="none")
     sla_hours: Mapped[int] = mapped_column(Integer, default=24)
@@ -59,4 +65,6 @@ class ConversationLog(Base):
     confidence_score: Mapped[float] = mapped_column(Float)
     human_intervention_required: Mapped[bool] = mapped_column(Boolean, default=False)
     latency_ms: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )

@@ -9,6 +9,7 @@ This ensures:
 - Context Recall: All necessary context is retrieved
 - Faithfulness: Responses are grounded in retrieved context
 """
+
 from langgraph.graph import END, START, StateGraph
 
 from app.agent.nodes import (
@@ -25,7 +26,7 @@ from app.agent.state import SupportState
 
 def route_intent(state: SupportState) -> str:
     """Route to appropriate handler after context retrieval.
-    
+
     CRITICAL FIX: All intents now go through retrieve_policy first.
     This ensures context is available for:
     1. RAGAS evaluation (which expects context for all intents)
@@ -46,7 +47,7 @@ def route_intent(state: SupportState) -> str:
 
 def build_support_graph():
     """Build the support graph with context retrieval for ALL intents.
-    
+
     CRITICAL CHANGE: retrieve_policy is now called for ALL intents,
     not just policy_question. This ensures:
     - Order status responses can reference shipping policies
@@ -55,7 +56,7 @@ def build_support_graph():
     - RAGAS metrics work correctly (context available for evaluation)
     """
     graph = StateGraph(SupportState)
-    
+
     # Nodes
     graph.add_node("classify", classify_node)
     graph.add_node("retrieve_policy", retrieve_policy_node)  # Now used by ALL intents
@@ -67,11 +68,11 @@ def build_support_graph():
 
     # Start with classification
     graph.add_edge(START, "classify")
-    
+
     # CRITICAL FIX: ALL intents now retrieve context before handling
     # This ensures RAGAS evaluation has context for all test cases
     graph.add_edge("classify", "retrieve_policy")
-    
+
     # Route from retrieve_policy to appropriate handler
     graph.add_conditional_edges(
         "retrieve_policy",
@@ -83,12 +84,12 @@ def build_support_graph():
             "policy": "policy",
         },
     )
-    
+
     # All handlers go to log then end
     graph.add_edge("order_status", "log")
     graph.add_edge("refund", "log")
     graph.add_edge("address_change", "log")
     graph.add_edge("policy", "log")
     graph.add_edge("log", END)
-    
+
     return graph.compile()

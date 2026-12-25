@@ -1,9 +1,9 @@
 """Property-based tests for intent classification using Hypothesis."""
 
-from hypothesis import given, strategies as st, settings
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from app.agent.nodes import classify_intent, detect_language
-
 
 # Define strategies for generating test data
 message_strategy = st.text(min_size=1, max_size=500)
@@ -46,7 +46,11 @@ def test_vietnamese_detection_with_markers(prefix):
 
 
 # Test with English keywords
-@given(prefix=st.text(min_size=0, max_size=50, alphabet=st.characters(whitelist_categories=('Ll', 'Lu'))))
+@given(
+    prefix=st.text(
+        min_size=0, max_size=50, alphabet=st.characters(whitelist_categories=("Ll", "Lu"))
+    )
+)
 def test_english_detection_no_vietnamese_markers(prefix):
     """Property: Messages without Vietnamese markers are detected as English."""
     # Generate message without Vietnamese markers

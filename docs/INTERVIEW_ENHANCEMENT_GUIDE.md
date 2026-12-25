@@ -19,15 +19,13 @@ This guide provides specific, implementable improvements to elevate ResolveAI fr
 import structlog
 from structlog.processors import JSONRenderer, TimeStamper
 
+
 def configure_logging():
     structlog.configure(
-        processors=[
-            structlog.stdlib.add_log_level,
-            TimeStamper(fmt="iso"),
-            JSONRenderer()
-        ],
+        processors=[structlog.stdlib.add_log_level, TimeStamper(fmt="iso"), JSONRenderer()],
         wrapper_class=structlog.stdlib.BoundLogger,
     )
+
 
 # Usage in nodes.py
 logger = structlog.get_logger()
@@ -51,7 +49,7 @@ class CircuitBreaker:
         self._failures = 0
         self._last_failure = 0
         self._state = "closed"
-    
+
     def __call__(self, func):
         def wrapper(*args, **kwargs):
             if self._state == "open":
@@ -66,6 +64,7 @@ class CircuitBreaker:
             except Exception:
                 self._on_failure()
                 raise
+
         return wrapper
 ```
 
@@ -79,11 +78,12 @@ class CircuitBreaker:
 # app/core/validation.py
 from pydantic import BaseModel, field_validator
 
+
 class ChatRequest(BaseModel):
     message: str
     conversation_id: str | None = None
-    
-    @field_validator('message')
+
+    @field_validator("message")
     @classmethod
     def validate_message(cls, v: str) -> str:
         if not v or not v.strip():
@@ -133,12 +133,13 @@ class Container:
     llm_client: LLMProtocol
     vector_store: VectorStoreProtocol
     session_factory: Callable[[], Session]
-    
+
     @property
     def order_service(self) -> OrderService:
         if self._order_service is None:
             self._order_service = OrderService(cache=self.cache)
         return self._order_service
+
 
 def get_container() -> Container:
     return create_container(get_settings())
@@ -182,10 +183,12 @@ class EventStore:
 # tests/test_properties.py
 from hypothesis import given, strategies as st
 
-@given(order_id=st.from_regex(r'ORD-\d{6}'))
+
+@given(order_id=st.from_regex(r"ORD-\d{6}"))
 def test_extract_order_id_idempotent(order_id: str):
     message = f"Where is order {order_id}?"
     assert extract_order_id(message) == order_id.upper()
+
 
 @given(message=st.text(min_size=1, max_size=500))
 def test_detect_language_deterministic(message: str):
@@ -202,10 +205,12 @@ def test_detect_language_deterministic(message: str):
 # tests/test_integration.py
 from testcontainers.postgres import PostgresContainer
 
+
 @pytest.fixture
 def postgres_container():
     with PostgresContainer("postgres:15-alpine") as pg:
         yield pg
+
 
 def test_complete_refund_flow(postgres_container):
     engine = create_engine(postgres_container.get_connection_url())
@@ -274,8 +279,7 @@ Create `docs/examples/`:
 ```python
 # docs/examples/basic_usage.py
 def example_order_status():
-    response = httpx.post(BASE_URL + "/chat", 
-        json={"message": "Where is order ORD-000123?"})
+    response = httpx.post(BASE_URL + "/chat", json={"message": "Where is order ORD-000123?"})
     print(f"Intent: {response.json()['intent']}")
 ```
 
@@ -310,8 +314,9 @@ spec:
 # app/middleware/prometheus.py
 from prometheus_client import Counter, Histogram
 
-REQUEST_COUNT = Counter('requests_total', 'Total requests')
-REQUEST_LATENCY = Histogram('request_latency_seconds', 'Request latency')
+REQUEST_COUNT = Counter("requests_total", "Total requests")
+REQUEST_LATENCY = Histogram("request_latency_seconds", "Request latency")
+
 
 @app.middleware("http")
 async def metrics_middleware(request: Request, call_next):

@@ -1,8 +1,6 @@
 import json
 from pathlib import Path
-from unittest.mock import patch, MagicMock
-
-import pytest
+from unittest.mock import MagicMock, patch
 
 from app.evals.runner import load_eval_cases, run_eval_suite
 
@@ -21,7 +19,7 @@ def test_run_eval_suite_writes_summary_report(mock_embeddings, tmp_path):
     mock_instance = MagicMock()
     mock_instance.embed_query.return_value = [0.1] * 1536
     mock_embeddings.return_value = mock_instance
-    
+
     report_path = tmp_path / "eval_report.json"
     result = run_eval_suite(report_path=report_path, limit=3)
 

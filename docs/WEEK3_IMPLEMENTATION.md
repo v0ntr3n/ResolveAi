@@ -75,15 +75,16 @@ import structlog
 
 logger = structlog.get_logger()
 
+
 def configure_tracing():
     """Configure LangSmith tracing for the application."""
     settings = get_settings()
-    
+
     if settings.LANGSMITH_API_KEY:
         os.environ["LANGCHAIN_TRACING_V2"] = "true"
         os.environ["LANGCHAIN_API_KEY"] = settings.LANGSMITH_API_KEY
         os.environ["LANGCHAIN_PROJECT"] = settings.LANGSMITH_PROJECT or "resolveai-production"
-        
+
         # Initialize LangSmith client
         client = Client()
         logger.info(
@@ -91,9 +92,10 @@ def configure_tracing():
             project=settings.LANGSMITH_PROJECT,
         )
         return client
-    
+
     logger.info("langsmith_tracing_disabled")
     return None
+
 
 def get_trace_url(run_id: str) -> str:
     """Get LangSmith trace URL for a specific run."""
@@ -115,11 +117,9 @@ from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
 import json
 
+
 @traceable(name="llm_classification", run_type="llm")
-async def classify_intent_with_tracing(
-    message: str,
-    api_key: str
-) -> tuple[str, float]:
+async def classify_intent_with_tracing(message: str, api_key: str) -> tuple[str, float]:
     """Classify intent with LangSmith tracing."""
     llm = ChatOpenAI(
         model="deepseek-chat",
@@ -127,22 +127,20 @@ async def classify_intent_with_tracing(
         base_url="https://api.deepseek.com",
         temperature=0,
     )
-    
+
     prompt = build_intent_classification_prompt(message)
-    
+
     response = await llm.ainvoke([HumanMessage(content=prompt)])
-    
+
     # Parse response
     parsed = json.loads(response.content)
-    
+
     return parsed["intent"], parsed["confidence"]
+
 
 @traceable(name="llm_policy_generation", run_type="llm")
 async def generate_policy_answer_with_tracing(
-    question: str,
-    policy_context: str,
-    language: str,
-    api_key: str
+    question: str, policy_context: str, language: str, api_key: str
 ) -> str:
     """Generate policy answer with LangSmith tracing."""
     llm = ChatOpenAI(
@@ -151,11 +149,11 @@ async def generate_policy_answer_with_tracing(
         base_url="https://api.deepseek.com",
         temperature=0,
     )
-    
+
     prompt = build_policy_prompt(question, policy_context, language)
-    
+
     response = await llm.ainvoke([HumanMessage(content=prompt)])
-    
+
     return response.content
 ```
 
@@ -168,28 +166,28 @@ Add tracing decorators to nodes:
 ```python
 from langsmith.run_helpers import traceable
 
+
 @traceable(name="classify_node", run_type="chain")
 async def classify_node_async(state: SupportState) -> dict:
     """Classify node with tracing."""
     message = state["message"]
-    
+
     # Language detection
     language = detect_language(message)
-    
+
     # Intent classification with tracing
     if get_settings().DEEPSEEK_API_KEY:
         intent, confidence = await classify_intent_with_tracing(
-            message,
-            get_settings().DEEPSEEK_API_KEY
+            message, get_settings().DEEPSEEK_API_KEY
         )
     else:
         intent = classify_intent_cached(message)
         confidence = 0.8
-    
+
     # Entity extraction
     order_id = extract_order_id(message)
     new_address = extract_address(message)
-    
+
     return {
         "language": language,
         "intent": intent,
@@ -199,22 +197,21 @@ async def classify_node_async(state: SupportState) -> dict:
         "tool_used": f"classify_{intent}",
     }
 
+
 @traceable(name="refund_node", run_type="chain")
 async def execute_refund_node_async(state: SupportState) -> dict:
     """Refund node with tracing."""
     session = state["db_session"]
     order_id = state["order_id"]
-    
+
     # Get order
     order = await get_order_by_id_async(session, order_id)
-    
+
     # Process refund
     decision = await process_refund_request_async(
-        session,
-        order_id=order_id,
-        reason="customer_request"
+        session, order_id=order_id, reason="customer_request"
     )
-    
+
     return {
         "response": build_refund_response(decision, state["language"]),
         "resolved": decision.decision == "approved",
@@ -346,26 +343,27 @@ import structlog
 
 logger = structlog.get_logger()
 
+
 class RAGASEvaluator:
     """RAGAS-based RAG evaluation."""
-    
+
     def __init__(self):
         settings = get_settings()
-        
+
         if not settings.OPENAI_API_KEY:
             raise ValueError("OPENAI_API_KEY required for RAGAS evaluation")
-        
+
         # Initialize LLM and embeddings for RAGAS
         self.llm = ChatOpenAI(
             model="gpt-4",
             api_key=settings.OPENAI_API_KEY,
         )
-        
+
         self.embeddings = OpenAIEmbeddings(
             model="text-embedding-ada-002",
             api_key=settings.OPENAI_API_KEY,
         )
-        
+
         # Define metrics
         self.metrics = [
             faithfulness,
@@ -373,11 +371,8 @@ class RAGASEvaluator:
             context_precision,
             context_recall,
         ]
-    
-    def prepare_dataset(
-        self,
-        test_cases: list[dict]
-    ) -> Dataset:
+
+    def prepare_dataset(self, test_cases: list[dict]) -> Dataset:
         """Prepare test cases for RAGAS evaluation."""
         data = {
             "question": [],
@@ -385,39 +380,36 @@ class RAGASEvaluator:
             "contexts": [],
             "ground_truth": [],
         }
-        
+
         for case in test_cases:
             data["question"].append(case["query"])
             data["answer"].append(case["generated_answer"])
             data["contexts"].append(case["retrieved_contexts"])
             data["ground_truth"].append(case["expected_answer"])
-        
+
         return Dataset.from_dict(data)
-    
-    async def evaluate_rag(
-        self,
-        test_cases: list[dict]
-    ) -> dict:
+
+    async def evaluate_rag(self, test_cases: list[dict]) -> dict:
         """Evaluate RAG pipeline using RAGAS metrics."""
         dataset = self.prepare_dataset(test_cases)
-        
+
         logger.info(
             "ragas_evaluation_started",
             num_cases=len(test_cases),
         )
-        
+
         results = evaluate(
             dataset,
             metrics=self.metrics,
             llm=self.llm,
             embeddings=self.embeddings,
         )
-        
+
         logger.info(
             "ragas_evaluation_completed",
             results=results,
         )
-        
+
         return {
             "faithfulness": float(results["faithfulness"]),
             "answer_relevancy": float(results["answer_relevancy"]),
@@ -444,62 +436,67 @@ import structlog
 
 logger = structlog.get_logger()
 
+
 async def run_ragas_evaluation(limit: int | None = None):
     """Run complete RAGAS evaluation pipeline."""
     # Load test cases
     test_cases_path = Path("data/evals/ragas_test_cases.json")
-    
+
     if not test_cases_path.exists():
         logger.error("ragas_test_cases_not_found", path=str(test_cases_path))
         return None
-    
+
     with open(test_cases_path) as f:
         test_cases = json.load(f)
-    
+
     if limit:
         test_cases = test_cases[:limit]
-    
+
     # Build graph
     graph = build_support_graph()
     session_factory = get_session_factory()
-    
+
     # Generate responses
     evaluation_cases = []
-    
+
     for case in test_cases:
         logger.info(
             "processing_test_case",
             case_id=case["id"],
             query=case["query"][:50],
         )
-        
+
         # Execute RAG pipeline
         async with session_factory() as session:
-            result = await graph.ainvoke({
-                "message": case["query"],
-                "conversation_id": f"eval-{case['id']}",
-                "db_session": session,
-            })
-        
+            result = await graph.ainvoke(
+                {
+                    "message": case["query"],
+                    "conversation_id": f"eval-{case['id']}",
+                    "db_session": session,
+                }
+            )
+
         # Retrieve contexts
         contexts = []
         if result.get("intent") == "policy_question":
             policy_context = retrieve_policy_context(case["query"])
             contexts = [policy_context["content"]]
-        
-        evaluation_cases.append({
-            "id": case["id"],
-            "query": case["query"],
-            "generated_answer": result["response"],
-            "retrieved_contexts": contexts,
-            "expected_answer": case["expected_answer"],
-            "intent": result["intent"],
-        })
-    
+
+        evaluation_cases.append(
+            {
+                "id": case["id"],
+                "query": case["query"],
+                "generated_answer": result["response"],
+                "retrieved_contexts": contexts,
+                "expected_answer": case["expected_answer"],
+                "intent": result["intent"],
+            }
+        )
+
     # Run RAGAS evaluation
     evaluator = RAGASEvaluator()
     metrics = await evaluator.evaluate_rag(evaluation_cases)
-    
+
     # Generate report
     report = {
         "timestamp": datetime.now(UTC).isoformat(),
@@ -514,21 +511,22 @@ async def run_ragas_evaluation(limit: int | None = None):
             "overall_score": metrics["overall_score"],
         },
     }
-    
+
     # Save report
     report_path = Path("data/evals/ragas_report.json")
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    
+
     with open(report_path, "w") as f:
         json.dump(report, f, indent=2)
-    
+
     logger.info(
         "ragas_evaluation_report_saved",
         path=str(report_path),
         overall_score=metrics["overall_score"],
     )
-    
+
     return report
+
 
 if __name__ == "__main__":
     asyncio.run(run_ragas_evaluation())
@@ -614,84 +612,73 @@ registry = CollectorRegistry()
 
 # Request Metrics
 REQUEST_COUNT = Counter(
-    'resolveai_requests_total',
-    'Total number of requests',
-    ['method', 'endpoint', 'status_code'],
-    registry=registry
+    "resolveai_requests_total",
+    "Total number of requests",
+    ["method", "endpoint", "status_code"],
+    registry=registry,
 )
 
 REQUEST_LATENCY = Histogram(
-    'resolveai_request_latency_seconds',
-    'Request latency in seconds',
-    ['method', 'endpoint'],
+    "resolveai_request_latency_seconds",
+    "Request latency in seconds",
+    ["method", "endpoint"],
     buckets=[0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0],
-    registry=registry
+    registry=registry,
 )
 
 # Business Metrics
 INTENT_CLASSIFICATION = Counter(
-    'resolveai_intent_classification_total',
-    'Total intent classifications',
-    ['intent', 'language'],
-    registry=registry
+    "resolveai_intent_classification_total",
+    "Total intent classifications",
+    ["intent", "language"],
+    registry=registry,
 )
 
-RESOLUTION_RATE = Gauge(
-    'resolveai_resolution_rate',
-    'Current resolution rate',
-    registry=registry
-)
+RESOLUTION_RATE = Gauge("resolveai_resolution_rate", "Current resolution rate", registry=registry)
 
 ESCALATION_COUNT = Counter(
-    'resolveai_escalations_total',
-    'Total number of escalations',
-    ['intent', 'reason'],
-    registry=registry
+    "resolveai_escalations_total",
+    "Total number of escalations",
+    ["intent", "reason"],
+    registry=registry,
 )
 
 # LLM Metrics
 LLM_CALL_DURATION = Histogram(
-    'resolveai_llm_call_duration_seconds',
-    'LLM API call duration',
-    ['operation'],
+    "resolveai_llm_call_duration_seconds",
+    "LLM API call duration",
+    ["operation"],
     buckets=[0.1, 0.5, 1.0, 2.0, 5.0, 10.0],
-    registry=registry
+    registry=registry,
 )
 
 # Cache Metrics
 CACHE_HITS = Counter(
-    'resolveai_cache_hits_total',
-    'Total cache hits',
-    ['cache_type'],
-    registry=registry
+    "resolveai_cache_hits_total", "Total cache hits", ["cache_type"], registry=registry
 )
 
 CACHE_MISSES = Counter(
-    'resolveai_cache_misses_total',
-    'Total cache misses',
-    ['cache_type'],
-    registry=registry
+    "resolveai_cache_misses_total", "Total cache misses", ["cache_type"], registry=registry
 )
 
 # Circuit Breaker Metrics
 CIRCUIT_BREAKER_STATE = Gauge(
-    'resolveai_circuit_breaker_state',
-    'Circuit breaker state (0=closed, 1=open, 2=half_open)',
-    ['circuit_name'],
-    registry=registry
+    "resolveai_circuit_breaker_state",
+    "Circuit breaker state (0=closed, 1=open, 2=half_open)",
+    ["circuit_name"],
+    registry=registry,
 )
 
 # Application Info
-APP_INFO = Info(
-    'resolveai_app',
-    'Application information',
-    registry=registry
+APP_INFO = Info("resolveai_app", "Application information", registry=registry)
+
+APP_INFO.info(
+    {
+        "version": "1.0.0",
+        "service": "resolveai-api",
+    }
 )
 
-APP_INFO.info({
-    'version': '1.0.0',
-    'service': 'resolveai-api',
-})
 
 def metrics_endpoint() -> Response:
     """FastAPI endpoint for Prometheus metrics."""
@@ -712,35 +699,36 @@ from starlette.requests import Request
 from starlette.responses import Response
 from app.core.metrics import REQUEST_COUNT, REQUEST_LATENCY
 
+
 class PrometheusMiddleware(BaseHTTPMiddleware):
     """Middleware to collect Prometheus metrics for all requests."""
-    
+
     async def dispatch(self, request: Request, call_next) -> Response:
         # Skip metrics endpoint itself
         if request.url.path == "/metrics":
             return await call_next(request)
-        
+
         # Record start time
         start_time = time.perf_counter()
-        
+
         # Process request
         response = await call_next(request)
-        
+
         # Calculate duration
         duration = time.perf_counter() - start_time
-        
+
         # Record metrics
         REQUEST_COUNT.labels(
             method=request.method,
             endpoint=request.url.path,
             status_code=response.status_code,
         ).inc()
-        
+
         REQUEST_LATENCY.labels(
             method=request.method,
             endpoint=request.url.path,
         ).observe(duration)
-        
+
         return response
 ```
 
@@ -752,6 +740,7 @@ Add metrics endpoint:
 
 ```python
 from app.core.metrics import metrics_endpoint
+
 
 @router.get("/metrics")
 async def prometheus_metrics():

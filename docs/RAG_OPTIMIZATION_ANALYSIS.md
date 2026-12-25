@@ -90,27 +90,31 @@ def _adaptive_chunk(self, content: str) -> list[str]:
 **Current State:**
 ```python
 # No metadata stored with chunks
-documents.append({
-    "source": md_file.name,
-    "content": chunk,
-    "chunk_id": i,
-    # Missing: language, section, doc_type, last_updated
-})
+documents.append(
+    {
+        "source": md_file.name,
+        "content": chunk,
+        "chunk_id": i,
+        # Missing: language, section, doc_type, last_updated
+    }
+)
 ```
 
 **Problem:** Can't filter by language, section, or document type before search.
 
 **Fix:** Add rich metadata
 ```python
-documents.append({
-    "source": md_file.name,
-    "content": chunk,
-    "chunk_id": i,
-    "language": detect_language(chunk),
-    "section": section_title,
-    "doc_type": categorize_document(md_file.name),
-    "last_updated": os.path.getmtime(md_file),
-})
+documents.append(
+    {
+        "source": md_file.name,
+        "content": chunk,
+        "chunk_id": i,
+        "language": detect_language(chunk),
+        "section": section_title,
+        "doc_type": categorize_document(md_file.name),
+        "last_updated": os.path.getmtime(md_file),
+    }
+)
 ```
 
 **Expected Impact:** +15% Context Precision
@@ -183,22 +187,19 @@ def search_hybrid(self, query: str, k: int = 5) -> dict:
     # Get results from both methods
     semantic_results = self._semantic_search(query, k=10)
     keyword_results = self._keyword_search(query, k=10)
-    
+
     # Combine with RRF
-    combined = self._reciprocal_rank_fusion(
-        semantic_results, 
-        keyword_results, 
-        k=k
-    )
+    combined = self._reciprocal_rank_fusion(semantic_results, keyword_results, k=k)
     return combined
+
 
 def _reciprocal_rank_fusion(self, results1, results2, k=5, rrf_k=60):
     scores = defaultdict(float)
     for rank, doc in enumerate(results1):
-        scores[doc['id']] += 1 / (rrf_k + rank)
+        scores[doc["id"]] += 1 / (rrf_k + rank)
     for rank, doc in enumerate(results2):
-        scores[doc['id']] += 1 / (rrf_k + rank)
-    
+        scores[doc["id"]] += 1 / (rrf_k + rank)
+
     return sorted(scores.items(), key=lambda x: x[1], reverse=True)[:k]
 ```
 

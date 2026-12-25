@@ -41,7 +41,7 @@ def chat(payload: ChatRequest, session: Session = Depends(get_db)) -> dict:
     result = support_graph.invoke(
         {"message": payload.message, "conversation_id": conversation_id, "db_session": session}
     )
-    
+
     # Build response
     response = {
         "conversation_id": conversation_id,
@@ -53,15 +53,16 @@ def chat(payload: ChatRequest, session: Session = Depends(get_db)) -> dict:
         "requires_human": result["requires_human"],
         "confidence_score": result["confidence_score"],
     }
-    
+
     # Add trace URL if available
     from langsmith import get_current_run_tree
+
     run = get_current_run_tree()
     if run:
         trace_url = get_trace_url(run.id)
         if trace_url:
             response["trace_url"] = trace_url
-    
+
     return response
 
 
@@ -81,6 +82,7 @@ def metrics(session: Session = Depends(get_db)) -> dict:
 def prometheus_metrics():
     """Prometheus metrics endpoint for monitoring."""
     from app.core.metrics import metrics_endpoint
+
     return metrics_endpoint()
 
 

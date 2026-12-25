@@ -18,7 +18,7 @@ from __future__ import annotations
 
 def build_intent_classification_prompt(message: str) -> str:
     """Build prompt for intent classification with enhanced examples.
-    
+
     Uses few-shot prompting with examples for better accuracy.
     """
     return f"""You are a customer support intent classifier. Analyze the customer message and classify it into exactly one of these intents:
@@ -58,7 +58,7 @@ Intent:"""
 
 def build_policy_prompt(question: str, policy_context: str, language: str) -> str:
     """Build RAG-optimized prompt for policy questions with grounding instructions.
-    
+
     Key optimizations for RAGAS metrics:
     - Explicit citation requirements for Faithfulness
     - Structured reasoning for Context Precision
@@ -70,7 +70,7 @@ def build_policy_prompt(question: str, policy_context: str, language: str) -> st
         if language == "vi"
         else "Respond in English using professional but friendly tone."
     )
-    
+
     return f"""You are a helpful customer support agent. Answer the customer's question using the provided context.
 
 === INSTRUCTIONS ===
@@ -101,7 +101,7 @@ Provide a helpful answer based on the context above:"""
 
 def build_rag_context_prompt(question: str, contexts: list[str], language: str) -> str:
     """Build prompt with multiple context chunks for better retrieval coverage.
-    
+
     Designed for RAG systems with chunked retrieval.
     Each context chunk is numbered for citation.
     """
@@ -110,14 +110,14 @@ def build_rag_context_prompt(question: str, contexts: list[str], language: str) 
         if language == "vi"
         else "Respond in English using professional but friendly tone."
     )
-    
+
     # Format contexts with chunk numbers for citation
     formatted_contexts = []
     for i, ctx in enumerate(contexts, 1):
         formatted_contexts.append(f"[Chunk {i}]\n{ctx}")
-    
+
     context_text = "\n\n---\n\n".join(formatted_contexts)
-    
+
     return f"""You are a customer support agent. Answer the question using ONLY the provided context chunks.
 
 === INSTRUCTIONS ===
@@ -138,7 +138,9 @@ def build_rag_context_prompt(question: str, contexts: list[str], language: str) 
 Provide your answer with citations from relevant chunks:"""
 
 
-def build_order_status_prompt(order_id: str, status: str, tracking_number: str, language: str) -> str:
+def build_order_status_prompt(
+    order_id: str, status: str, tracking_number: str, language: str
+) -> str:
     """Build prompt for order status responses."""
     status_messages = {
         "en": {
@@ -154,10 +156,12 @@ def build_order_status_prompt(order_id: str, status: str, tracking_number: str, 
             "shipped": f"Tin tốt! Đơn hàng {order_id} đã được gửi. Mã vận đơn: {tracking_number}. Bạn có thể theo dõi đơn hàng bằng mã này.",
             "out_for_delivery": f"Đơn hàng {order_id} đang được giao hôm nay! Bạn sẽ nhận được trước cuối ngày.",
             "delivered": f"Đơn hàng {order_id} đã được giao thành công. Hy vọng bạn hài lòng với sản phẩm!",
-        }
+        },
     }
-    
-    return status_messages.get(language, status_messages["en"]).get(status, f"Your order {order_id} is currently: {status}")
+
+    return status_messages.get(language, status_messages["en"]).get(
+        status, f"Your order {order_id} is currently: {status}"
+    )
 
 
 def build_refund_response_prompt(
@@ -166,7 +170,7 @@ def build_refund_response_prompt(
     amount: float,
     reason: str | None,
     requires_evidence: bool,
-    language: str
+    language: str,
 ) -> str:
     """Build prompt for refund decision responses."""
     if language == "vi":
@@ -185,18 +189,16 @@ def build_refund_response_prompt(
         elif decision == "requires_human":
             msg = f"⏳ Your refund request for order {order_id} is being reviewed by our team."
             if requires_evidence:
-                msg += " Please provide photo evidence (damaged/wrong item) to support your request."
+                msg += (
+                    " Please provide photo evidence (damaged/wrong item) to support your request."
+                )
             return msg
         else:
             return f"❌ Unfortunately, order {order_id} is not eligible for a refund under our current policy."
 
 
 def build_address_change_response(
-    order_id: str,
-    success: bool,
-    new_address: str,
-    reason: str | None,
-    language: str
+    order_id: str, success: bool, new_address: str, reason: str | None, language: str
 ) -> str:
     """Build response for address change requests."""
     if language == "vi":
@@ -228,7 +230,7 @@ def build_escalation_prompt(intent: str, reason: str, order_id: str | None) -> s
     return f"""Your request requires human review because: {reason}
 
 Our team has been notified and will contact you within 24 hours.
-{'Please have your order number ready: ' + order_id if order_id else ''}
+{"Please have your order number ready: " + order_id if order_id else ""}
 
 You can also:
 - Call us at 1-800-RESOLVE (24/7)
@@ -254,10 +256,12 @@ RAG_SYSTEM_PROMPT = """You are a customer support AI assistant. Your responses m
 Remember: Better to say "I don't know" than to provide incorrect information."""
 
 
-def build_order_status_prompt(order_id: str, status: str, tracking_number: str, language: str) -> str:
+def build_order_status_prompt(
+    order_id: str, status: str, tracking_number: str, language: str
+) -> str:
     """Build prompt for order status responses."""
     language_name = "Vietnamese" if language == "vi" else "English"
-    
+
     status_messages = {
         "en": {
             "pending": f"Your order {order_id} is currently pending and will be processed soon. We'll send you a confirmation email once it ships.",
@@ -272,10 +276,12 @@ def build_order_status_prompt(order_id: str, status: str, tracking_number: str, 
             "shipped": f"Tin tốt! Đơn hàng {order_id} đã được gửi. Mã vận đơn: {tracking_number}. Bạn có thể theo dõi đơn hàng bằng mã này.",
             "out_for_delivery": f"Đơn hàng {order_id} đang được giao hôm nay! Bạn sẽ nhận được trước cuối ngày.",
             "delivered": f"Đơn hàng {order_id} đã được giao thành công. Hy vọng bạn hài lòng với sản phẩm!",
-        }
+        },
     }
-    
-    return status_messages.get(language, status_messages["en"]).get(status, f"Your order {order_id} is currently: {status}")
+
+    return status_messages.get(language, status_messages["en"]).get(
+        status, f"Your order {order_id} is currently: {status}"
+    )
 
 
 def build_refund_response_prompt(
@@ -284,11 +290,11 @@ def build_refund_response_prompt(
     amount: float,
     reason: str | None,
     requires_evidence: bool,
-    language: str
+    language: str,
 ) -> str:
     """Build prompt for refund decision responses."""
     language_name = "Vietnamese" if language == "vi" else "English"
-    
+
     if language == "vi":
         if decision == "approved":
             return f"✅ Yêu cầu hoàn tiền cho đơn hàng {order_id} đã được phê duyệt. Số tiền ${amount:.2f} sẽ được hoàn lại trong 5-10 ngày làm việc."
@@ -305,18 +311,16 @@ def build_refund_response_prompt(
         elif decision == "requires_human":
             msg = f"⏳ Your refund request for order {order_id} is being reviewed by our team."
             if requires_evidence:
-                msg += " Please provide photo evidence (damaged/wrong item) to support your request."
+                msg += (
+                    " Please provide photo evidence (damaged/wrong item) to support your request."
+                )
             return msg
         else:
             return f"❌ Unfortunately, order {order_id} is not eligible for a refund under our current policy."
 
 
 def build_address_change_response(
-    order_id: str,
-    success: bool,
-    new_address: str,
-    reason: str | None,
-    language: str
+    order_id: str, success: bool, new_address: str, reason: str | None, language: str
 ) -> str:
     """Build response for address change requests."""
     if language == "vi":
@@ -348,7 +352,7 @@ def build_escalation_prompt(intent: str, reason: str, order_id: str | None) -> s
     return f"""Your request requires human review because: {reason}
 
 Our team has been notified and will contact you within 24 hours. 
-{'Please have your order number ready: ' + order_id if order_id else ''}
+{"Please have your order number ready: " + order_id if order_id else ""}
 
 You can also:
 - Call us at 1-800-RESOLVE (24/7)

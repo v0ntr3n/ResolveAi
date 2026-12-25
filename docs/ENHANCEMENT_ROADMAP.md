@@ -70,6 +70,7 @@ Week 1 focuses on improving system reliability, observability, and fault toleran
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from app.core.config import get_settings
 
+
 def get_async_engine():
     """Create async database engine."""
     settings = get_settings()
@@ -77,10 +78,12 @@ def get_async_engine():
     db_url = settings.DATABASE_URL.replace("sqlite://", "sqlite+aiosqlite://")
     return create_async_engine(db_url, echo=False)
 
+
 def get_async_session_factory() -> async_sessionmaker[AsyncSession]:
     """Create async session factory."""
     engine = get_async_engine()
     return async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
 
 async def get_async_db() -> AsyncGenerator[AsyncSession, None]:
     """Dependency for async database session."""
@@ -139,20 +142,19 @@ async def chat(
 import httpx
 from contextlib import asynccontextmanager
 
+
 @asynccontextmanager
 async def get_llm_client():
     """Async HTTP client for LLM API with connection pooling."""
     async with httpx.AsyncClient(
         base_url="https://api.deepseek.com",
         timeout=httpx.Timeout(30.0),
-        limits=httpx.Limits(max_keepalive_connections=5, max_connections=10)
+        limits=httpx.Limits(max_keepalive_connections=5, max_connections=10),
     ) as client:
         yield client
 
-async def classify_intent_with_llm_async(
-    message: str,
-    api_key: str
-) -> tuple[str, float]:
+
+async def classify_intent_with_llm_async(message: str, api_key: str) -> tuple[str, float]:
     """Async intent classification using LLM."""
     async with get_llm_client() as client:
         response = await client.post(
@@ -164,12 +166,12 @@ async def classify_intent_with_llm_async(
                     {"role": "user", "content": build_intent_classification_prompt(message)}
                 ],
                 "temperature": 0,
-            }
+            },
         )
         response.raise_for_status()
         data = response.json()
         content = data["choices"][0]["message"]["content"]
-        
+
         # Parse structured response
         parsed = json.loads(content)
         return parsed["intent"], parsed["confidence"]
@@ -250,9 +252,10 @@ import sys
 import structlog
 from structlog.types import Processor
 
+
 def configure_logging(service_name: str = "resolveai-api", environment: str = "production"):
     """Configure structured logging for the application."""
-    
+
     # Shared processors for all loggers
     shared_processors: list[Processor] = [
         structlog.contextvars.merge_contextvars,
@@ -262,39 +265,42 @@ def configure_logging(service_name: str = "resolveai-api", environment: str = "p
         structlog.processors.StackInfoRenderer(),
         structlog.processors.UnicodeDecoder(),
     ]
-    
+
     # Configure structlog
     structlog.configure(
-        processors=shared_processors + [
+        processors=shared_processors
+        + [
             structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
         ],
         logger_factory=structlog.stdlib.LoggerFactory(),
         wrapper_class=structlog.stdlib.BoundLogger,
         cache_logger_on_first_use=True,
     )
-    
+
     # Configure standard library logging
     formatter = structlog.stdlib.ProcessorFormatter(
         foreign_pre_chain=shared_processors,
         processors=[
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
-            structlog.processors.JSONRenderer() if environment == "production" 
+            structlog.processors.JSONRenderer()
+            if environment == "production"
             else structlog.dev.ConsoleRenderer(),
         ],
     )
-    
+
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(formatter)
-    
+
     root_logger = logging.getLogger()
     root_logger.addHandler(handler)
     root_logger.setLevel(logging.INFO)
-    
+
     # Set service context
     structlog.contextvars.bind_contextvars(
         service=service_name,
         environment=environment,
     )
+
 
 def get_logger(name: str) -> structlog.stdlib.BoundLogger:
     """Get a structured logger instance."""
@@ -312,22 +318,23 @@ from starlette.requests import Request
 from starlette.responses import Response
 import structlog
 
+
 class CorrelationIDMiddleware(BaseHTTPMiddleware):
     """Middleware to add correlation IDs to all requests."""
-    
+
     async def dispatch(self, request: Request, call_next) -> Response:
         # Extract or generate correlation ID
         correlation_id = request.headers.get("X-Correlation-ID", str(uuid.uuid4()))
-        
+
         # Bind to logging context
         structlog.contextvars.bind_contextvars(correlation_id=correlation_id)
-        
+
         # Process request
         response = await call_next(request)
-        
+
         # Add correlation ID to response headers
         response.headers["X-Correlation-ID"] = correlation_id
-        
+
         return response
 ```
 
@@ -344,9 +351,10 @@ from starlette.responses import Response
 
 logger = structlog.get_logger()
 
+
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
     """Middleware for logging all HTTP requests and responses."""
-    
+
     async def dispatch(self, request: Request, call_next) -> Response:
         # Log request
         logger.info(
@@ -356,13 +364,13 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             query_params=dict(request.query_params),
             client_ip=request.client.host if request.client else None,
         )
-        
+
         start_time = time.perf_counter()
-        
+
         try:
             response = await call_next(request)
             duration_ms = (time.perf_counter() - start_time) * 1000
-            
+
             # Log response
             logger.info(
                 "request_completed",
@@ -371,12 +379,12 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
                 status_code=response.status_code,
                 duration_ms=round(duration_ms, 2),
             )
-            
+
             return response
-            
+
         except Exception as exc:
             duration_ms = (time.perf_counter() - start_time) * 1000
-            
+
             logger.error(
                 "request_failed",
                 method=request.method,
@@ -471,14 +479,16 @@ import structlog
 
 logger = structlog.get_logger()
 
+
 class CircuitState(Enum):
     CLOSED = "closed"
     OPEN = "open"
     HALF_OPEN = "half_open"
 
+
 class CircuitBreaker:
     """Circuit breaker implementation for fault tolerance."""
-    
+
     def __init__(
         self,
         name: str,
@@ -490,38 +500,40 @@ class CircuitBreaker:
         self.failure_threshold = failure_threshold
         self.recovery_timeout = recovery_timeout
         self.expected_exceptions = expected_exceptions
-        
+
         self.failure_count = 0
         self.last_failure_time: float | None = None
         self.state = CircuitState.CLOSED
-    
+
     def _should_allow_request(self) -> bool:
         """Check if request should be allowed based on circuit state."""
         if self.state == CircuitState.CLOSED:
             return True
-        
+
         if self.state == CircuitState.OPEN:
-            if self.last_failure_time and \
-               time.time() - self.last_failure_time >= self.recovery_timeout:
+            if (
+                self.last_failure_time
+                and time.time() - self.last_failure_time >= self.recovery_timeout
+            ):
                 self.state = CircuitState.HALF_OPEN
                 logger.info("circuit_breaker_half_open", circuit_name=self.name)
                 return True
             return False
-        
+
         return True  # HALF_OPEN
-    
+
     def _record_success(self):
         """Record successful operation."""
         if self.state == CircuitState.HALF_OPEN:
             logger.info("circuit_breaker_recovered", circuit_name=self.name)
         self.failure_count = 0
         self.state = CircuitState.CLOSED
-    
+
     def _record_failure(self, exc: Exception):
         """Record failed operation."""
         self.failure_count += 1
         self.last_failure_time = time.time()
-        
+
         if self.state == CircuitState.HALF_OPEN:
             self.state = CircuitState.OPEN
             logger.warning("circuit_breaker_opened", circuit_name=self.name)
@@ -532,12 +544,12 @@ class CircuitBreaker:
                 circuit_name=self.name,
                 failure_count=self.failure_count,
             )
-    
+
     def call(self, func: Callable, *args, **kwargs) -> Any:
         """Execute function with circuit breaker protection."""
         if not self._should_allow_request():
             raise CircuitBreakerOpenError(f"Circuit breaker '{self.name}' is open")
-        
+
         try:
             result = func(*args, **kwargs)
             self._record_success()
@@ -546,8 +558,10 @@ class CircuitBreaker:
             self._record_failure(exc)
             raise
 
+
 class CircuitBreakerOpenError(Exception):
     """Exception raised when circuit breaker is open."""
+
     pass
 ```
 
@@ -565,14 +579,11 @@ llm_circuit = CircuitBreaker(
     recovery_timeout=30,
 )
 
+
 async def classify_intent_with_fallback(message: str, api_key: str) -> tuple[str, float]:
     """Classify intent with circuit breaker and fallback."""
     try:
-        return await llm_circuit.call(
-            classify_intent_with_llm_async,
-            message,
-            api_key
-        )
+        return await llm_circuit.call(classify_intent_with_llm_async, message, api_key)
     except CircuitBreakerOpenError:
         logger.warning("llm_circuit_open_using_fallback")
         # Fallback to rule-based classification
@@ -616,25 +627,30 @@ from app.agent.nodes import classify_intent
 message_strategy = st.text(min_size=1, max_size=500)
 order_id_strategy = st.from_regex(r"ORD-\d{6}")
 
+
 @given(message=message_strategy)
 def test_classify_intent_always_returns_valid_intent(message):
     """Property: Classification always returns a valid intent."""
     result = classify_intent(message)
     assert result in {"order_status", "refund", "address_change", "policy_question"}
 
+
 @given(message=message_strategy)
 def test_language_detection_is_deterministic(message):
     """Property: Language detection is deterministic."""
     from app.agent.nodes import detect_language
+
     result1 = detect_language(message)
     result2 = detect_language(message)
     assert result1 == result2
     assert result1 in {"en", "vi"}
 
+
 @given(amount=st.floats(min_value=0, max_value=10000))
 def test_refund_threshold_logic(amount):
     """Property: Refund threshold logic is consistent."""
     from app.services.refunds import should_auto_approve
+
     result = should_auto_approve(amount=amount, risk_flag="low")
     # Auto-approve only if amount <= 50 and low risk
     assert result == (amount <= 50.0)
@@ -648,6 +664,7 @@ from app.services.orders import update_shipping_address
 
 address_strategy = st.text(min_size=10, max_size=200)
 
+
 @given(order_id=order_id_strategy, new_address=address_strategy)
 def test_address_update_idempotency(order_id, new_address):
     """Property: Address updates are idempotent."""
@@ -655,7 +672,7 @@ def test_address_update_idempotency(order_id, new_address):
     result1 = update_shipping_address(session, order_id, new_address)
     # Update again with same address
     result2 = update_shipping_address(session, order_id, new_address)
-    
+
     assert result1.shipping_address == result2.shipping_address
 ```
 
@@ -683,22 +700,21 @@ import pytest
 from httpx import AsyncClient
 from app.main import app
 
+
 @pytest.mark.asyncio
 async def test_complete_order_status_workflow():
     """Test complete order status inquiry workflow."""
     async with AsyncClient(app=app, base_url="http://test") as client:
         # Submit order status query
-        response = await client.post(
-            "/chat",
-            json={"message": "Where is my order ORD-000001?"}
-        )
-        
+        response = await client.post("/chat", json={"message": "Where is my order ORD-000001?"})
+
         assert response.status_code == 200
         data = response.json()
-        
+
         assert data["intent"] == "order_status"
         assert data["resolved"] is True
         assert "processing" in data["response"].lower()
+
 
 @pytest.mark.asyncio
 async def test_refund_escalation_workflow():
@@ -706,13 +722,12 @@ async def test_refund_escalation_workflow():
     async with AsyncClient(app=app, base_url="http://test") as client:
         # High-value refund request
         response = await client.post(
-            "/chat",
-            json={"message": "I want a refund for order ORD-000099. It cost $150."}
+            "/chat", json={"message": "I want a refund for order ORD-000099. It cost $150."}
         )
-        
+
         assert response.status_code == 200
         data = response.json()
-        
+
         assert data["intent"] == "refund"
         assert data["requires_human"] is True
         assert data["resolved"] is False
@@ -725,19 +740,22 @@ import pytest
 from app.agent.graph import build_support_graph
 from app.data.db import get_session_factory
 
+
 @pytest.mark.asyncio
 async def test_full_refund_workflow_with_database():
     """Test complete refund workflow with real database."""
     graph = build_support_graph()
     session_factory = get_session_factory()
-    
+
     async with session_factory() as session:
-        result = await graph.ainvoke({
-            "message": "Refund order ORD-000001",
-            "conversation_id": "test-conv-1",
-            "db_session": session,
-        })
-        
+        result = await graph.ainvoke(
+            {
+                "message": "Refund order ORD-000001",
+                "conversation_id": "test-conv-1",
+                "db_session": session,
+            }
+        )
+
         assert result["intent"] == "refund"
         assert result["resolved"] is True
         assert "refund" in result["response"].lower()

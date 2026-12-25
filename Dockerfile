@@ -18,7 +18,7 @@ COPY pyproject.toml uv.lock* ./
 RUN uv venv --python /usr/local/bin/python3.12 /app/.venv
 
 # Install dependencies (production only)
-RUN . /app/.venv/bin/activate && uv sync --frozen --no-dev
+RUN . /app/.venv/bin/activate && uv sync --no-dev
 
 # ============================================
 # Stage 2: Production Runtime

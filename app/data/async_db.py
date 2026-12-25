@@ -9,7 +9,7 @@ from app.core.config import get_settings
 
 def get_async_engine():
     """Create async database engine.
-    
+
     Converts sqlite:// to sqlite+aiosqlite:// for async support.
     """
     settings = get_settings()
@@ -20,7 +20,7 @@ def get_async_engine():
 
 def get_async_session_factory() -> async_sessionmaker[AsyncSession]:
     """Create async session factory.
-    
+
     Returns:
         async_sessionmaker for creating async database sessions.
     """
@@ -30,10 +30,10 @@ def get_async_session_factory() -> async_sessionmaker[AsyncSession]:
 
 async def get_async_db() -> AsyncGenerator[AsyncSession, None]:
     """Dependency for async database session.
-    
+
     Yields:
         AsyncSession for database operations.
-    
+
     Example:
         @router.post("/chat")
         async def chat(session: AsyncSession = Depends(get_async_db)):

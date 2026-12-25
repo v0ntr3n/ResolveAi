@@ -14,9 +14,12 @@
 **Problem:**
 ```python
 def route_intent(state: SupportState) -> str:
-    if intent == "order_status": return "order_status"  # No retrieval!
-    if intent == "refund": return "refund"              # No retrieval!
-    if intent == "address_change": return "address_change"  # No retrieval!
+    if intent == "order_status":
+        return "order_status"  # No retrieval!
+    if intent == "refund":
+        return "refund"  # No retrieval!
+    if intent == "address_change":
+        return "address_change"  # No retrieval!
     return "policy"  # Only policy gets retrieval
 ```
 

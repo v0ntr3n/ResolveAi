@@ -31,29 +31,31 @@ def log_conversation(
     session.add(log)
     session.commit()
     session.refresh(log)
-    
+
     # Invalidate metrics cache when new conversation is logged
     cache = get_metrics_cache()
     cache.invalidate_metrics()
-    
+
     return log
 
 
 def aggregate_metrics(session: Session, use_cache: bool = True) -> dict[str, int]:
     """Aggregate metrics with caching for better performance."""
     cache = get_metrics_cache()
-    
+
     # Try cache first
     if use_cache:
         cached_metrics = cache.get_metrics()
         if cached_metrics:
             return cached_metrics
-    
+
     # Query database
     total_conversations = session.scalar(select(func.count()).select_from(ConversationLog)) or 0
     resolved_count = (
         session.scalar(
-            select(func.count()).select_from(ConversationLog).where(ConversationLog.resolved.is_(True))
+            select(func.count())
+            .select_from(ConversationLog)
+            .where(ConversationLog.resolved.is_(True))
         )
         or 0
     )
@@ -65,15 +67,15 @@ def aggregate_metrics(session: Session, use_cache: bool = True) -> dict[str, int
         )
         or 0
     )
-    
+
     metrics = {
         "total_conversations": total_conversations,
         "resolved_count": resolved_count,
         "escalation_count": escalation_count,
     }
-    
+
     # Cache result
     if use_cache:
         cache.set_metrics(metrics)
-    
+
     return metrics

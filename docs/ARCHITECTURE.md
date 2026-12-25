@@ -112,20 +112,20 @@ Middleware:
 
 ```python
 class SupportState(TypedDict, total=False):
-    message: str                    # User input
-    conversation_id: str            # Session identifier
-    db_session: Session             # Database session
-    language: str                   # Detected language (en/vi)
-    intent: str                     # Classified intent
-    order_id: str | None            # Extracted order ID
-    new_address: str | None         # Extracted new address
-    policy_context: dict | None     # Retrieved policy
-    tool_used: str                  # Tool identifier
-    response: str                   # Final response
-    resolved: bool                  # Resolution status
-    requires_human: bool            # Escalation flag
-    confidence_score: float         # Classification confidence
-    action_result: Any              # Action execution result
+    message: str  # User input
+    conversation_id: str  # Session identifier
+    db_session: Session  # Database session
+    language: str  # Detected language (en/vi)
+    intent: str  # Classified intent
+    order_id: str | None  # Extracted order ID
+    new_address: str | None  # Extracted new address
+    policy_context: dict | None  # Retrieved policy
+    tool_used: str  # Tool identifier
+    response: str  # Final response
+    resolved: bool  # Resolution status
+    requires_human: bool  # Escalation flag
+    confidence_score: float  # Classification confidence
+    action_result: Any  # Action execution result
 ```
 
 #### Node Functions

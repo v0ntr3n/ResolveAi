@@ -50,18 +50,18 @@ def classify_intent_with_llm(message: str, api_key: str) -> str:
         base_url="https://api.deepseek.com",
         temperature=0,
     )
-    
+
     prompt = build_intent_classification_prompt(message)
     response = model.invoke(prompt)
-    
+
     # Parse and map to supported intents
     intent_mapping = {
         "order_status": ["order_status", "track", "where is", "vận đơn", "ở đâu"],
         "refund": ["refund", "hoàn tiền", "return"],
         "address_change": ["address", "địa chỉ", "change address"],
-        "policy_question": ["policy", "chính sách", "question"]
+        "policy_question": ["policy", "chính sách", "question"],
     }
-    
+
     # ... intent matching logic
 ```
 
@@ -215,13 +215,16 @@ class BaseAppException(Exception):
 # app/core/validation.py
 def validate_order_id(order_id: str | None) -> str:
     """Validate order ID format (ORD-XXXXXX)."""
-    
+
+
 def validate_email(email: str) -> str:
     """Validate email format."""
-    
+
+
 def validate_address(address: str) -> str:
     """Validate shipping address (10-500 chars)."""
-    
+
+
 def validate_message(message: str, max_length: int = 2000) -> str:
     """Validate user message."""
 ```
@@ -257,7 +260,7 @@ except ValidationError as e:
 setup_rate_limiting(
     app,
     requests_per_minute=60,  # Max 60 requests per minute
-    burst_size=10            # Max 10 requests per second
+    burst_size=10,  # Max 10 requests per second
 )
 ```
 
@@ -362,7 +365,7 @@ Adjust in `app/main.py`:
 setup_rate_limiting(
     app,
     requests_per_minute=100,  # Increase for production
-    burst_size=20
+    burst_size=20,
 )
 ```
 
@@ -373,8 +376,8 @@ Adjust in `app/services/cache.py`:
 class OrderCache:
     def __init__(self):
         self.cache = LRUCache(
-            max_size=1000,      # Increase for high traffic
-            ttl_seconds=300     # Adjust based on data volatility
+            max_size=1000,  # Increase for high traffic
+            ttl_seconds=300,  # Adjust based on data volatility
         )
 ```
 

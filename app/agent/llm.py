@@ -5,15 +5,16 @@ from langsmith.run_helpers import traceable
 from pydantic import BaseModel
 
 from app.agent.prompts import (
-    build_policy_prompt,
-    build_intent_classification_prompt,
-    build_rag_context_prompt,
     RAG_SYSTEM_PROMPT,
+    build_intent_classification_prompt,
+    build_policy_prompt,
+    build_rag_context_prompt,
 )
 
 
 class IntentClassification(BaseModel):
     """Structured intent classification result."""
+
     intent: str
     confidence: float
 
@@ -23,33 +24,33 @@ def classify_intent_with_llm(message: str, api_key: str) -> str:
     """Use LLM for intelligent intent classification with LangSmith tracing."""
     if not api_key:
         return "policy_question"
-    
+
     model = ChatOpenAI(
         model="deepseek-chat",
         api_key=api_key,
         base_url="https://api.deepseek.com",
         temperature=0,
     )
-    
+
     prompt = build_intent_classification_prompt(message)
     response = model.invoke(prompt)
-    
+
     # Parse response to extract intent
     content = response.content if isinstance(response.content, str) else ""
-    
+
     # Map LLM response to supported intents
     intent_mapping = {
         "order_status": ["order_status", "track", "where is", "vận đơn", "ở đâu"],
         "refund": ["refund", "hoàn tiền", "return"],
         "address_change": ["address", "địa chỉ", "change address"],
-        "policy_question": ["policy", "chính sách", "question"]
+        "policy_question": ["policy", "chính sách", "question"],
     }
-    
+
     content_lower = content.lower()
     for intent, keywords in intent_mapping.items():
         if any(keyword in content_lower for keyword in keywords):
             return intent
-    
+
     return "policy_question"
 
 
@@ -66,14 +67,16 @@ def generate_policy_answer(question: str, policy_context: str, language: str, ap
             base_url="https://api.deepseek.com",
             temperature=0.1,  # Low temperature for consistency
         )
-        
+
         # Use the improved RAG-optimized prompt
         prompt = build_policy_prompt(question, policy_context, language)
-        response = model.invoke([
-            {"role": "system", "content": RAG_SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
-        ])
-        
+        response = model.invoke(
+            [
+                {"role": "system", "content": RAG_SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ]
+        )
+
         return response.content if isinstance(response.content, str) else policy_context
     except Exception:
         # Fallback to raw policy context on any API error
@@ -88,7 +91,7 @@ def generate_rag_answer(
     api_key: str,
 ) -> str:
     """Generate answer from multiple context chunks with citation.
-    
+
     Optimized for RAGAS metrics:
     - Uses chunk numbering for citation
     - Explicit grounding instructions
@@ -107,13 +110,17 @@ def generate_rag_answer(
             base_url="https://api.deepseek.com",
             temperature=0.1,
         )
-        
+
         prompt = build_rag_context_prompt(question, contexts, language)
-        response = model.invoke([
-            {"role": "system", "content": RAG_SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
-        ])
-        
-        return response.content if isinstance(response.content, str) else "\n\n---\n\n".join(contexts)
+        response = model.invoke(
+            [
+                {"role": "system", "content": RAG_SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ]
+        )
+
+        return (
+            response.content if isinstance(response.content, str) else "\n\n---\n\n".join(contexts)
+        )
     except Exception:
         return "\n\n---\n\n".join(contexts)
