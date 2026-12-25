@@ -1,5 +1,7 @@
 # ResolveAI
 
+[![CI](https://github.com/v0ntr3n/ResolveAi/actions/workflows/ci.yml/badge.svg)](https://github.com/v0ntr3n/ResolveAi/actions/workflows/ci.yml)
+
 <img src="ui-nextjs/public/favic
 on.svg" alt="ResolveAI Logo" width="60" heigh
 t="60" align="right">
