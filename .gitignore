@@ -135,3 +135,5 @@ temp/
 node_modules/
 .next/
 data/embedding_cache/
+data/embedding_cache/*.pkl
+data/embedding_cache/*.json

@@ -15,7 +15,7 @@ Maintains backward compatibility with existing API.
 from __future__ import annotations
 
 import hashlib
-import pickle
+import json
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -91,17 +91,21 @@ class EmbeddingCache:
 
     def _load_cache(self):
         """Load existing cache from disk."""
-        cache_file = self.cache_dir / "embedding_cache.pkl"
+        cache_file = self.cache_dir / "embedding_cache.json"
         if cache_file.exists():
             try:
-                self._cache = pickle.loads(cache_file.read_bytes())
+                raw = json.loads(cache_file.read_text(encoding="utf-8"))
+                self._cache = {k: np.array(v, dtype=np.float32) for k, v in raw.items()}
             except Exception:
                 self._cache = {}
 
     def _save_cache(self):
         """Save cache to disk."""
-        cache_file = self.cache_dir / "embedding_cache.pkl"
-        cache_file.write_bytes(pickle.dumps(self._cache))
+        cache_file = self.cache_dir / "embedding_cache.json"
+        serializable = {
+            k: v.tolist() if isinstance(v, np.ndarray) else list(v) for k, v in self._cache.items()
+        }
+        cache_file.write_text(json.dumps(serializable), encoding="utf-8")
 
     def get(self, content: str) -> np.ndarray | None:
         """Get cached embedding if available."""
@@ -148,12 +152,12 @@ class PolicyRetriever:
 
         # Try to load existing index
         faiss_path = index_path / "policy_index.faiss"
-        docs_path = index_path / "policy_docs.pkl"
+        docs_path = index_path / "policy_docs.json"
 
         if faiss_path.exists() and docs_path.exists():
             try:
                 self.index = faiss.read_index(str(faiss_path))
-                self.documents = pickle.loads(docs_path.read_bytes())
+                self.documents = json.loads(docs_path.read_text(encoding="utf-8"))
                 self._initialized = True
                 return
             except Exception:
@@ -265,7 +269,9 @@ class PolicyRetriever:
         # Save index and documents
         index_path = Path(self.settings.VECTOR_INDEX_DIR)
         faiss.write_index(self.index, str(index_path / "policy_index.faiss"))
-        (index_path / "policy_docs.pkl").write_bytes(pickle.dumps(documents))
+        (index_path / "policy_docs.json").write_text(
+            json.dumps(documents, ensure_ascii=False), encoding="utf-8"
+        )
 
     def _get_cached_embeddings(self, texts: list[str]) -> list[list[float]]:
         """Get embeddings with caching for performance."""
