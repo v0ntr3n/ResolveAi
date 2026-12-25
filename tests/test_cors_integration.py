@@ -1,13 +1,18 @@
 """Test CORS and API connectivity for frontend integration."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 
-client = TestClient(app)
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
 
 
-def test_cors_headers_present():
+def test_cors_headers_present(client):
     """Test CORS headers are present on OPTIONS request."""
     response = client.options(
         "/chat",
@@ -22,7 +27,7 @@ def test_cors_headers_present():
     assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
 
 
-def test_cors_allow_credentials():
+def test_cors_allow_credentials(client):
     """Test CORS credentials header."""
     response = client.options(
         "/chat",
@@ -35,7 +40,7 @@ def test_cors_allow_credentials():
     assert response.headers["access-control-allow-credentials"] == "true"
 
 
-def test_cors_exposed_headers():
+def test_cors_exposed_headers(client):
     """Test CORS exposed headers in actual response (not preflight)."""
     # Exposed headers only appear in actual responses, not OPTIONS preflight
     response = client.post(
@@ -46,7 +51,7 @@ def test_cors_exposed_headers():
     # but will be in actual browser requests
 
 
-def test_chat_endpoint_with_cors():
+def test_chat_endpoint_with_cors(client):
     """Test chat endpoint returns CORS headers."""
     response = client.post(
         "/chat", json={"message": "Where is my order?"}, headers={"Origin": "http://localhost:3000"}
@@ -59,7 +64,7 @@ def test_chat_endpoint_with_cors():
     assert "intent" in data
 
 
-def test_metrics_endpoint_with_cors():
+def test_metrics_endpoint_with_cors(client):
     """Test metrics endpoint returns CORS headers."""
     response = client.get("/metrics", headers={"Origin": "http://localhost:3000"})
     assert response.status_code == 200
@@ -70,7 +75,7 @@ def test_metrics_endpoint_with_cors():
     assert "escalation_count" in data
 
 
-def test_escalations_endpoint_with_cors():
+def test_escalations_endpoint_with_cors(client):
     """Test escalations endpoint returns CORS headers."""
     response = client.get("/escalations", headers={"Origin": "http://localhost:3000"})
     assert response.status_code == 200
@@ -78,7 +83,7 @@ def test_escalations_endpoint_with_cors():
     assert isinstance(response.json(), list)
 
 
-def test_health_endpoint_with_cors():
+def test_health_endpoint_with_cors(client):
     """Test health endpoint returns CORS headers."""
     response = client.get("/health", headers={"Origin": "http://localhost:3000"})
     assert response.status_code == 200
@@ -86,7 +91,7 @@ def test_health_endpoint_with_cors():
     assert response.json() == {"status": "ok"}
 
 
-def test_cors_primary_origin():
+def test_cors_primary_origin(client):
     """Test CORS works with the primary allowed origin."""
     # Test the main frontend origin - make actual POST request
     response = client.post(
@@ -97,7 +102,7 @@ def test_cors_primary_origin():
     assert response.headers.get("access-control-allow-credentials") == "true"
 
 
-def test_cors_disallowed_origin():
+def test_cors_disallowed_origin(client):
     """Test that disallowed origins are rejected."""
     response = client.post("/chat", json={"message": "Test"}, headers={"Origin": "http://evil.com"})
     # Request should succeed but CORS header should not be present
